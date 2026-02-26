@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Advanced Attendance System</title>
+
+<style>
+
+/* ====== GENERAL ====== */
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Segoe UI, Arial;
+}
+
+body{
+  background:linear-gradient(135deg,#e3f2fd,#f4f6f9);
+}
+
+/* ====== TABS ====== */
+.tabs{
+  display:flex;
+  background:#1e3a8a;
+}
+
+.tabs button{
+  flex:1;
+  padding:15px;
+  border:none;
+  background:transparent;
+  color:white;
+  cursor:pointer;
+  font-weight:500;
+}
+
+.tabs button.active{
+  background:#2563eb;
+}
+
+/* ====== CONTENT ====== */
+.content{
+  display:none;
+  padding:25px;
+}
+
+.content.active{
+  display:block;
+}
+
+/* ====== INPUTS ====== */
+input{
+  padding:8px;
+  margin:5px 0;
+  border-radius:6px;
+  border:1px solid #ccc;
+}
+
+button{
+  padding:8px 12px;
+  border:none;
+  border-radius:6px;
+  background:#2563eb;
+  color:white;
+  cursor:pointer;
+}
+
+button:hover{
+  background:#1e40af;
+}
+
+/* ====== CARDS ====== */
+.card{
+  background:white;
+  padding:15px;
+  margin:10px 0;
+  border-radius:8px;
+  box-shadow:0 4px 10px rgba(0,0,0,0.1);
+  cursor:pointer;
+}
+
+.card:hover{
+  transform:translateY(-2px);
+}
+
+/* ====== TABLE ====== */
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:10px;
+}
+
+th{
+  background:#2563eb;
+  color:white;
+  padding:8px;
+}
+
+td{
+  padding:8px;
+  border-bottom:1px solid #ddd;
+}
+
+.present{color:green;font-weight:bold;}
+.absent{color:red;font-weight:bold;}
+
+/* ====== DELETE BUTTON ====== */
+.delete{
+  background:red;
+  float:right;
+  padding:5px 8px;
+  font-size:12px;
+}
+
+/* ====== MODAL ====== */
+.modal{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.5);
+  display:none;
+  justify-content:center;
+  align-items:center;
+}
+
+.modal-content{
+  background:white;
+  padding:25px;
+  width:350px;
+  border-radius:8px;
+}
+
+.progress{
+  background:#ddd;
+  border-radius:5px;
+  overflow:hidden;
+  margin-top:10px;
+}
+
+.progress-bar{
+  height:10px;
+  background:#2563eb;
+}
+
+</style>
+</head>
+<body>
+
+<!-- TABS -->
+<div class="tabs">
+  <button onclick="openTab('students')" class="active">Add Students</button>
+  <button onclick="openTab('attendance')">Mark Attendance</button>
+  <button onclick="openTab('records')">View Records</button>
+</div>
+
+<!-- ADD STUDENTS -->
+<div id="students" class="content active">
+  <h2>Add Students</h2>
+  <input type="number" id="count" placeholder="Number of Students">
+  <button onclick="generateInputs()">Create</button>
+  <div id="nameInputs"></div>
+  <button onclick="saveStudents()">Save Students</button>
+</div>
+
+<!-- MARK ATTENDANCE -->
+<div id="attendance" class="content">
+  <h2>Mark Attendance</h2>
+  <input type="text" id="sheetName" placeholder="Attendance Sheet Name">
+  <div id="attendanceList"></div>
+  <button onclick="saveAttendance()">Save Sheet</button>
+</div>
+
+<!-- RECORDS -->
+<div id="records" class="content">
+  <h2>Attendance Sheets</h2>
+  <div id="recordsData"></div>
+</div>
+
+<!-- STUDENT MODAL -->
+<div id="studentModal" class="modal">
+  <div class="modal-content">
+    <h3 id="modalName"></h3>
+    <div id="modalData"></div>
+    <button onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<script>
+
+let students = JSON.parse(localStorage.getItem("students")) || [];
+let attendanceData = JSON.parse(localStorage.getItem("attendance")) || [];
+
+/* ====== TAB SWITCH ====== */
+function openTab(id){
+  document.querySelectorAll(".content").forEach(c=>c.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  event.target.classList.add("active");
+
+  if(id==="attendance") loadAttendance();
+  if(id==="records") showRecords();
+}
+
+/* ====== STUDENT SECTION ====== */
+function generateInputs(){
+  let count=document.getElementById("count").value;
+  let div=document.getElementById("nameInputs");
+  div.innerHTML="";
+  for(let i=0;i<count;i++){
+    div.innerHTML+=`<input type="text" placeholder="Student ${i+1} Name"><br>`;
+  }
+}
+
+function saveStudents(){
+  students=[];
+  document.querySelectorAll("#nameInputs input").forEach(input=>{
+    if(input.value.trim()!=="") students.push(input.value.trim());
+  });
+  localStorage.setItem("students",JSON.stringify(students));
+  alert("Students Saved!");
+}
+
+/* ====== LOAD ATTENDANCE ====== */
+function loadAttendance(){
+  let div=document.getElementById("attendanceList");
+  div.innerHTML="";
+  students.forEach((s,i)=>{
+    div.innerHTML+=`${s} <input type="checkbox" id="att${i}"> Present<br>`;
+  });
+}
+
+/* ====== SAVE ATTENDANCE ====== */
+function saveAttendance(){
+  let name=document.getElementById("sheetName").value.trim();
+  if(name===""){ alert("Enter Sheet Name"); return; }
+
+  let record={sheet:name,date:new Date().toLocaleDateString(),data:[]};
+
+  students.forEach((s,i)=>{
+    let present=document.getElementById("att"+i).checked;
+    record.data.push({name:s,status:present?"Present":"Absent"});
+  });
+
+  attendanceData.push(record);
+  localStorage.setItem("attendance",JSON.stringify(attendanceData));
+  alert("Sheet Saved!");
+  document.getElementById("sheetName").value="";
+}
+
+/* ====== SHOW SHEETS ====== */
+function showRecords(){
+  let div=document.getElementById("recordsData");
+  div.innerHTML="";
+
+  attendanceData.forEach((r,i)=>{
+    div.innerHTML+=`
+    <div class="card" onclick="openSheet(${i})">
+      <button class="delete" onclick="deleteSheet(event,${i})">Delete</button>
+      <strong>${r.sheet}</strong><br>
+      <small>${r.date}</small>
+    </div>`;
+  });
+}
+
+/* ====== DELETE SHEET ====== */
+function deleteSheet(e,index){
+  e.stopPropagation();
+  attendanceData.splice(index,1);
+  localStorage.setItem("attendance",JSON.stringify(attendanceData));
+  showRecords();
+}
+
+/* ====== OPEN SHEET ====== */
+function openSheet(index){
+  let r = attendanceData[index];
+  let div = document.getElementById("recordsData");
+
+  let tableHTML = `
+    <button onclick="showRecords()">⬅ Back</button>
+    <div class="card">
+      <h3>${r.sheet}</h3>
+      <p>Date: ${r.date}</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Roll No.</th>
+            <th>Student Name</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+  `;
+
+  r.data.forEach((entry, i) => {
+    tableHTML += `
+      <tr>
+        <td>${i + 1}</td>
+        <td style="cursor:pointer; color:#2563eb;"
+            onclick="showStudent('${entry.name}')">
+            ${entry.name}
+        </td>
+        <td class="${entry.status === 'Present' ? 'present' : 'absent'}">
+            ${entry.status}
+        </td>
+      </tr>
+    `;
+  });
+
+  tableHTML += `
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  div.innerHTML = tableHTML;
+}
+/* ====== STUDENT SUMMARY MODAL ====== */
+function showStudent(name){
+  let total=0,present=0,history="";
+
+  attendanceData.forEach(r=>{
+    r.data.forEach(e=>{
+      if(e.name===name){
+        total++;
+        if(e.status==="Present") present++;
+        history+=`<p>${r.sheet} (${r.date}) : ${e.status}</p>`;
+      }
+    });
+  });
+
+  let percent= total>0 ? ((present/total)*100).toFixed(1) : 0;
+
+  document.getElementById("modalName").innerText=name;
+  document.getElementById("modalData").innerHTML=`
+    <p>Total Classes: ${total}</p>
+    <p>Present: ${present}</p>
+    <p>Absent: ${total-present}</p>
+    <p>Attendance: ${percent}%</p>
+    <div class="progress">
+      <div class="progress-bar" style="width:${percent}%"></div>
+    </div>
+    <hr>
+    <h4>History</h4>
+    ${history}
+  `;
+
+  document.getElementById("studentModal").style.display="flex";
+}
+
+function closeModal(){
+  document.getElementById("studentModal").style.display="none";
+}
+
+</script>
+
+</body>
+</html>
